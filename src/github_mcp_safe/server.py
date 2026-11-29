@@ -13,6 +13,7 @@ from typing import Optional
 import os
 
 from .github_client import SafeGitHubClient
+from .policy import Policy
 from .rate_limiter import get_limiter
 
 mcp = FastMCP("github-safe")
@@ -34,7 +35,9 @@ async def list_issues(
         labels: Comma-separated label names
         per_page: Items per page (max 100)
     """
-    async with SafeGitHubClient() as client:
+    policy = Policy.from_env()
+    repo = policy.check_read(repo)
+    async with SafeGitHubClient(policy=policy) as client:
         params = {"state": state, "per_page": min(per_page, 100)}
         if labels:
             params["labels"] = labels
@@ -50,8 +53,16 @@ async def create_issue(
     body: Optional[str] = None,
     labels: Optional[list[str]] = None
 ) -> dict:
-    """Create a new issue with rate limiting."""
-    async with SafeGitHubClient() as client:
+    """
+    Create a new issue with rate limiting.
+
+    Requires the write grant (GITHUB_WRITES_ENABLED), a separate GITHUB_WRITE_TOKEN
+    and the repository to be listed in GITHUB_ALLOWED_REPOS. Otherwise refused
+    before any request is sent.
+    """
+    policy = Policy.from_env()
+    async with SafeGitHubClient(policy=policy) as client:
+        repo = policy.check_write(repo, client.token)
         payload = {"title": title}
         if body:
             payload["body"] = body
@@ -80,6 +91,8 @@ async def bulk_analyze_issues(repo: str, max_issues: int = 10) -> dict:
     - Single GraphQL query -> 1 call
     TOTAL: 1 call (97% reduction)
     """
+    policy = Policy.from_env()
+    repo = policy.check_read(repo)
     owner, repo_name = repo.split("/")
 
     query = """
@@ -111,8 +124,8 @@ async def bulk_analyze_issues(repo: str, max_issues: int = 10) -> dict:
 
     variables = {"owner": owner, "repo": repo_name, "maxIssues": max_issues}
 
-    async with SafeGitHubClient() as client:
-        data = await client.graphql(query, variables)
+    async with SafeGitHubClient(policy=policy) as client:
+        data = await client.graphql(query, variables, repo=repo)
         issues = data["repository"]["issues"]["nodes"]
 
         # Analyze suitability locally (no extra API calls)
@@ -138,7 +151,7 @@ async def bulk_analyze_issues(repo: str, max_issues: int = 10) -> dict:
 @mcp.tool()
 async def get_rate_limit_status() -> dict:
     """Check current GitHub API rate limit status."""
-    async with SafeGitHubClient() as client:
+    async with SafeGitHubClient(policy=Policy.from_env()) as client:
         data = await client.get("/rate_limit")
         limiter = get_limiter()
         metrics = limiter.get_metrics()
