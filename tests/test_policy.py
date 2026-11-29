@@ -7,7 +7,8 @@ from github_mcp_safe import server
 from github_mcp_safe.github_client import SafeGitHubClient, is_graphql_mutation
 from github_mcp_safe.policy import Policy, PolicyError
 
-from conftest import READ, WRITE
+READ = "read-token-AAAA"
+WRITE = "write-token-BBBB"
 
 ALLOWED = "acme/alpha"
 OTHER = "acme/beta"

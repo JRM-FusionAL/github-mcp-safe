@@ -7,9 +7,6 @@ import pytest
 
 from github_mcp_safe import rate_limiter
 
-READ = "read-token-AAAA"
-WRITE = "write-token-BBBB"
-
 ENV_KEYS = [
     "GITHUB_TOKEN",
     "GITHUB_WRITE_TOKEN",
