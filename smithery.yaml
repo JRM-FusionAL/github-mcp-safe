@@ -35,7 +35,13 @@ startCommand:
     (config) => ({
       command: "python",
       args: ["-m", "github_mcp_safe"],
-      env: { GITHUB_TOKEN: config.githubToken }
+      env: Object.assign(
+        { GITHUB_TOKEN: config.githubToken },
+        config.allowedRepos ? { GITHUB_ALLOWED_REPOS: config.allowedRepos } : {},
+        config.githubWriteToken
+          ? { GITHUB_WRITES_ENABLED: "true", GITHUB_WRITE_TOKEN: config.githubWriteToken }
+          : {}
+      )
     })
 
 configSchema:
@@ -45,4 +51,10 @@ configSchema:
   properties:
     githubToken:
       type: string
-      description: Your GitHub Personal Access Token (needs repo scope)
+      description: Read-only GitHub token (fine-grained, Issues read, limited to approved repos)
+    allowedRepos:
+      type: string
+      description: Comma-separated owner/name list of approved repositories (required for writes)
+    githubWriteToken:
+      type: string
+      description: Optional separate token with Issues write. Providing it grants issue creation in allowedRepos only.

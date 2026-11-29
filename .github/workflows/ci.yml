@@ -21,3 +21,7 @@ jobs:
           pip install -e .
       - name: Import check
         run: python -c "import github_mcp_safe.server, github_mcp_safe.rate_limiter, github_mcp_safe.github_client"
+      - name: Policy tests
+        run: |
+          pip install pytest
+          python -m pytest -q tests
